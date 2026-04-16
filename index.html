@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="pt-br" class="lenis lenis-smooth">
+
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GRUPO STRN // High-End Software Architecture</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/studio-freight/lenis@1.0.19/bundled/lenis.min.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Italiana&amp;family=Inter:wght@100;300;400;700;900&amp;family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;display=swap" rel="stylesheet">
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              strn: '#ff3e00',
+              bg: '#030303',
+              surface: 'rgba(255,255,255,0.02)'
+            },
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              serif: ['Italiana', 'serif'],
+              mono: ['Space Mono', 'monospace']
+            }
+          }
+        }
+      }
+    </script>
+
+    <style>
+      /* ==========================================
+           1. CSS RESET & VARIABLES
+           ========================================== */
+      :root {
+        --strn: #ff3e00;
+        --bg: #030303;
+        --text: #ffffff;
+        --glass: rgba(255, 255, 255, 0.03);
+        --border: rgba(255, 255, 255, 0.05);
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        cursor: none !important;
+      }
+
+      html,
+      body {
+        background-color: var(--bg);
+        color: var(--text);
+        overflow-x: hidden;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar {
+        width: 8px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: var(--bg);
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: #333;
+        border-radius: 4px;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--strn);
+      }
+
+      /* ==========================================
+           2. TYPOGRAPHY & UTILITIES
+           ========================================== */
+      .text-outline {
+        -webkit-text-stroke: 1px rgba(255, 255, 255, 0.2);
+        color: transparent;
+        transition: all 0.3s ease;
+      }
+
+      .text-outline:hover {
+        -webkit-text-stroke: 1px var(--strn);
+        color: var(--strn);
+      }
+
+      .hero-title {
+        font-size: clamp(3rem, 12vw, 12rem);
+        line-height: 0.85;
+        letter-spacing: -0.05em;
+      }
+
+      .section-title {
+        font-size: clamp(2.5rem, 8vw, 8rem);
+        line-height: 0.9;
+      }
+
+      /* ==========================================
+           3. UI COMPONENTS
+           ========================================== */
+      /* Preloader */
+      #preloader {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        background: var(--bg);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+      }
+
+      .loader-line {
+        width: 300px;
+        height: 1px;
+        background: var(--border);
+        margin-top: 2rem;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .loader-progress {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        width: 0%;
+        background: var(--strn);
+      }
+
+      /* Custom Cursor */
+      #cursor-dot,
+      #cursor-ring {
+        position: fixed;
+        top: 0;
+        left: 0;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        pointer-events: none;
+        z-index: 9999;
+      }
+
+      #cursor-dot {
+        width: 8px;
+        height: 8px;
+        background: var(--strn);
+        mix-blend-mode: difference;
+      }
+
+      #cursor-ring {
+        width: 40px;
+        height: 40px;
+        border: 1px solid rgba(255, 255, 255, 0.4);
+        transition: width 0.3s, height 0.3s, border-color 0.3s;
+      }
+
+      body.hover-magnetic #cursor-ring {
+        width: 60px;
+        height: 60px;
+        border-color: var(--strn);
+        background: rgba(255, 62, 0, 0.1);
+      }
+
+      /* WebGL Background */
+      #webgl-canvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        z-index: -1;
+        pointer-events: none;
+      }
+
+      /* Noise Overlay */
+      .noise-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 9990;
+        pointer-events: none;
+        opacity: 0.03;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+      }
+
+      /* Glass Cards */
+      .strn-card {
+        background: var(--glass);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--border);
+        padding: 3rem;
+        transition: all 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+      }
+
+      .strn-card:hover {
+        transform: translateY(-10px);
+        border-color: rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.05);
+      }
+
+      /* Magnetic Button */
+      .btn-magnetic {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem 3rem;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 100px;
+        font-family: 'Space Mono', monospace;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.2em;
+        overflow: hidden;
+        transition: color 0.4s;
+      }
+
+      .btn-magnetic::before {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 0%;
+        background: var(--strn);
+        z-index: -1;
+        transition: height 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+      }
+
+      .btn-magnetic:hover::before {
+        height: 100%;
+      }
+
+      /* Marquee */
+      .marquee-wrapper {
+        overflow: hidden;
+        white-space: nowrap;
+        display: flex;
+        border-y: 1px solid var(--border);
+        padding: 1.5rem 0;
+      }
+
+      .marquee-track {
+        display: flex;
+        animation: scroll-x 25s linear infinite;
+      }
+
+      @keyframes scroll-x {
+        from {
+          transform: translateX(0);
+        }
+
+        to {
+          transform: translateX(-50%);
+        }
+      }
+
+      /* Mobile Menu */
+      .menu-overlay {
+        position: fixed;
+        inset: 0;
+        background: var(--bg);
+        z-index: 150;
+        clip-path: circle(0% at 100% 0%);
+        transition: clip-path 0.8s cubic-bezier(0.77, 0, 0.175, 1);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 2rem;
+      }
+
+      body.menu-active .menu-overlay {
+        clip-path: circle(150% at 100% 0%);
+      }
+
+      canvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: -1;
+      }
+    </style>
+    <script type="text/javascript" src="./index.js" defer=""></script>
+    <link rel="stylesheet" href="./index.css">
+  </head>
+
+  <body class="antialiased">
+
+    <div class="noise-overlay"></div>
+    <div id="cursor-dot"></div>
+    <div id="cursor-ring"></div>
+    <canvas id="webgl-canvas"></canvas>
+
+    <div id="preloader">
+      <div class="font-mono text-xs tracking-[0.5em] text-zinc-500 mb-4 uppercase">Initializing Ecosystem</div>
+      <div class="text-7xl font-serif italic text-white"><span id="loader-perc">0</span>%</div>
+      <div class="loader-line">
+        <div class="loader-progress" id="loader-bar"></div>
+      </div>
+      <div class="mt-8 font-mono text-[9px] text-zinc-700 w-64 text-center" id="loader-log">
+        Loading assets...
+      </div>
+    </div>
+
+    <nav class="fixed top-0 w-full p-6 md:p-10 flex justify-between items-center z-[200] mix-blend-difference">
+      <a href="#" class="font-black text-2xl tracking-tighter text-white hover:opacity-70 transition" data-magnetic="">
+        STRN<span class="text-strn">.</span>
+      </a>
+
+      <div class="hidden md:flex gap-12 font-mono text-[10px] tracking-[0.3em] uppercase text-white">
+        <a href="#philosophy" class="hover:text-strn transition link-hover">Arch</a>
+        <a href="#services" class="hover:text-strn transition link-hover">Ecosystem</a>
+        <a href="#stack" class="hover:text-strn transition link-hover">Stack</a>
+        <a href="#contact" class="hover:text-strn transition link-hover">Contact</a>
+      </div>
+
+      <button id="menu-btn" class="md:hidden flex flex-col gap-2 p-4" data-magnetic="">
+        <span class="w-8 h-[1px] bg-white transition-all origin-right" id="line1"></span>
+        <span class="w-8 h-[1px] bg-white transition-all origin-right" id="line2"></span>
+      </button>
+    </nav>
+
+    <div class="menu-overlay md:hidden">
+      <div class="flex flex-col gap-6 text-center mt-20">
+        <a href="#philosophy" class="text-5xl font-serif italic text-white mobile-link">Philosophy</a>
+        <a href="#services" class="text-5xl font-serif italic text-white mobile-link">Services</a>
+        <a href="#stack" class="text-5xl font-serif italic text-white mobile-link">Stack</a>
+        <a href="#contact" class="text-5xl font-serif italic text-white mobile-link">Contact</a>
+      </div>
+      <div class="mt-auto text-center font-mono text-[10px] text-zinc-600 uppercase">
+        System Online // V.2026
+      </div>
+    </div>
+
+    <main id="smooth-wrapper" class="relative z-10 pt-32">
+
+      <section class="min-h-screen flex flex-col justify-center px-6 md:px-20 relative">
+        <div class="max-w-7xl mx-auto w-full relative z-10">
+          <div class="overflow-hidden mb-6">
+            <span class="block font-mono text-strn text-xs tracking-[0.5em] uppercase reveal-text">High-End Software Engineering</span>
+          </div>
+
+          <h1 class="hero-title font-black text-white uppercase reveal-up">Digital</h1>
+          <h1 class="hero-title font-serif italic text-outline md:ml-[15vw] reveal-up">Sovereignty</h1>
+
+          <div class="mt-20 grid md:grid-cols-2 gap-10 items-end">
+            <p class="text-zinc-400 text-lg md:text-xl font-light leading-relaxed max-w-lg reveal-up">
+              No Grupo STRN, arquitetamos infraestruturas críticas.
+              Do design de dados à renderização de UI, nosso código é forjado para dominar o mercado.
+            </p>
+            <div class="md:text-right reveal-up">
+              <a href="#contact" class="btn-magnetic text-white" data-magnetic="">
+                <span>Iniciar Protocolo</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="absolute bottom-10 left-6 md:left-20 font-mono text-[9px] text-zinc-600 uppercase tracking-widest hidden md:block">
+          <p>Node: Latam_East_01</p>
+          <p>Latency: <span class="text-green-500">0.02ms</span></p>
+          <p>Status: Synchronized</p>
+        </div>
+      </section>
+
+      <section class="py-10 bg-white text-black mix-blend-screen">
+        <div class="marquee-wrapper">
+          <div class="marquee-track items-center">
+            <span class="text-6xl md:text-8xl font-black uppercase mx-10">Systems Architecture</span>
+            <span class="text-6xl md:text-8xl font-serif italic mx-10">•</span>
+            <span class="text-6xl md:text-8xl font-black uppercase mx-10">Machine Learning</span>
+            <span class="text-6xl md:text-8xl font-serif italic mx-10">•</span>
+            <span class="text-6xl md:text-8xl font-black uppercase mx-10">Cyber Security</span>
+            <span class="text-6xl md:text-8xl font-serif italic mx-10">•</span>
+            <span class="text-6xl md:text-8xl font-black uppercase mx-10">Systems Architecture</span>
+            <span class="text-6xl md:text-8xl font-serif italic mx-10">•</span>
+            <span class="text-6xl md:text-8xl font-black uppercase mx-10">Machine Learning</span>
+            <span class="text-6xl md:text-8xl font-serif italic mx-10">•</span>
+            <span class="text-6xl md:text-8xl font-black uppercase mx-10">Cyber Security</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="philosophy" class="py-32 md:py-40 px-6 md:px-20 relative">
+        <div class="max-w-7xl mx-auto grid lg:grid-cols-2 gap-20 items-center">
+
+          <div class="strn-card relative overflow-hidden group">
+            <div class="absolute inset-0 bg-gradient-to-br from-strn/20 to-transparent opacity-0 group-hover:opacity-100 transition duration-700"></div>
+            <span class="text-strn font-mono text-[10px] mb-8 block uppercase tracking-widest">01 // The Core Philosophy</span>
+            <h2 class="text-4xl md:text-5xl font-serif italic leading-tight mb-8 text-white">
+              Software genérico cria empresas genéricas. Nós construímos <span class="font-sans font-black not-italic uppercase text-white">Monopólios Digitais</span>.
+            </h2>
+            <p class="text-zinc-400 mb-10 leading-relaxed text-sm md:text-base">
+              Nossa engenharia não é pautada por frameworks da moda. Descemos ao nível do kernel para garantir que cada ciclo de CPU seja utilizado para escalar seu faturamento.
+            </p>
+            <div class="h-[1px] w-full bg-white/10 mb-8"></div>
+            <ul class="space-y-4 font-mono text-xs text-zinc-500 uppercase">
+              <li class="flex items-center gap-4"><span class="w-2 h-2 bg-strn rounded-full"></span> Zero Technical Debt</li>
+              <li class="flex items-center gap-4"><span class="w-2 h-2 bg-white rounded-full"></span> Sub-second Rendering</li>
+              <li class="flex items-center gap-4"><span class="w-2 h-2 bg-white rounded-full"></span> Military Grade Encryption</li>
+            </ul>
+          </div>
+
+          <div class="space-y-16">
+            <div class="reveal-up">
+              <h3 class="text-7xl font-serif italic mb-4 text-zinc-800 transition hover:text-white duration-500">01</h3>
+              <h4 class="text-xl font-bold uppercase tracking-widest mb-2 text-white">Design Resiliente</h4>
+              <p class="text-zinc-500 text-sm">Arquiteturas distribuídas que sobrevivem a quedas de data centers inteiros sem afetar a UX do usuário final.</p>
+            </div>
+            <div class="reveal-up">
+              <h3 class="text-7xl font-serif italic mb-4 text-zinc-800 transition hover:text-white duration-500">02</h3>
+              <h4 class="text-xl font-bold uppercase tracking-widest mb-2 text-white">Data Gravity</h4>
+              <p class="text-zinc-500 text-sm">Estruturação de bancos de dados projetados para análises preditivas em tempo real usando modelos neurais customizados.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="services" class="py-32 md:py-40 bg-[#020202] border-y border-white/5">
+        <div class="max-w-7xl mx-auto px-6 md:px-20 mb-20 md:mb-32 flex flex-col md:flex-row justify-between items-end gap-10">
+          <div>
+            <h2 class="section-title font-black uppercase text-white">Ecosystem</h2>
+            <h2 class="section-title font-serif italic text-strn mt-[-2vw]">Capabilities</h2>
+          </div>
+          <p class="max-w-sm text-zinc-500 text-sm pb-4 reveal-up">Mapeamos as necessidades complexas de corporações globais e as convertemos em código executável perfeito.</p>
+        </div>
+
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-[1px] bg-white/10 w-full">
+          <div class="bg-[#030303] p-12 lg:p-16 min-h-[400px] flex flex-col justify-between group hover:bg-[#080808] transition duration-500">
+            <span class="font-mono text-xs opacity-30 group-hover:text-strn transition uppercase">SYS_ARCH</span>
+            <div class="mt-20">
+              <h3 class="text-2xl font-bold uppercase mb-4 text-white">Cloud<br>Native</h3>
+              <p class="text-zinc-500 text-sm line-clamp-3">Migração e estruturação de microsserviços em AWS, GCP e Azure com orquestração Kubernetes absoluta.</p>
+            </div>
+          </div>
+          <div class="bg-[#030303] p-12 lg:p-16 min-h-[400px] flex flex-col justify-between group hover:bg-[#080808] transition duration-500">
+            <span class="font-mono text-xs opacity-30 group-hover:text-strn transition uppercase">AI_CORE</span>
+            <div class="mt-20">
+              <h3 class="text-2xl font-bold uppercase mb-4 text-white">Machine<br>Learning</h3>
+              <p class="text-zinc-500 text-sm line-clamp-3">Treinamento de LLMs proprietários e algoritmos preditivos baseados nos dados fechados da sua empresa.</p>
+            </div>
+          </div>
+          <div class="bg-[#030303] p-12 lg:p-16 min-h-[400px] flex flex-col justify-between group hover:bg-[#080808] transition duration-500">
+            <span class="font-mono text-xs opacity-30 group-hover:text-strn transition uppercase">SEC_OPS</span>
+            <div class="mt-20">
+              <h3 class="text-2xl font-bold uppercase mb-4 text-white">Zero Trust<br>Sec</h3>
+              <p class="text-zinc-500 text-sm line-clamp-3">Implementação de protocolos de segurança de camada 0, testes de penetração e auditoria de smart contracts.</p>
+            </div>
+          </div>
+          <div class="bg-[#030303] p-12 lg:p-16 min-h-[400px] flex flex-col justify-between group hover:bg-[#080808] transition duration-500">
+            <span class="font-mono text-xs opacity-30 group-hover:text-strn transition uppercase">FIN_TECH</span>
+            <div class="mt-20">
+              <h3 class="text-2xl font-bold uppercase mb-4 text-white">Ledger &amp;<br>Blockchain</h3>
+              <p class="text-zinc-500 text-sm line-clamp-3">Sistemas financeiros descentralizados e plataformas de High-Frequency Trading com baixa latência.</p>
+            </div>
+          </div>
+          <div class="bg-[#030303] p-12 lg:p-16 min-h-[400px] flex flex-col justify-between group hover:bg-[#080808] transition duration-500">
+            <span class="font-mono text-xs opacity-30 group-hover:text-strn transition uppercase">DEV_OPS</span>
+            <div class="mt-20">
+              <h3 class="text-2xl font-bold uppercase mb-4 text-white">CI/CD<br>Pipelines</h3>
+              <p class="text-zinc-500 text-sm line-clamp-3">Esteiras de desenvolvimento automatizadas que previnem regressões de código e aceleram o Time-to-Market.</p>
+            </div>
+          </div>
+          <div class="bg-[#030303] p-12 lg:p-16 min-h-[400px] flex flex-col justify-between group hover:bg-[#080808] transition duration-500">
+            <span class="font-mono text-xs opacity-30 group-hover:text-strn transition uppercase">FRONT_END</span>
+            <div class="mt-20">
+              <h3 class="text-2xl font-bold uppercase mb-4 text-white">Awwwards<br>UI/UX</h3>
+              <p class="text-zinc-500 text-sm line-clamp-3">Interfaces WebGL imersivas focadas na conversão através do design emocional e alta performance.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="stack" class="py-40 px-6 md:px-20 relative overflow-hidden">
+        <div class="max-w-7xl mx-auto text-center z-10 relative">
+          <p class="font-mono text-strn text-[10px] tracking-widest uppercase mb-10">Agnósticos em linguagem, puristas em lógica</p>
+          <h2 class="text-[8vw] leading-none font-black uppercase text-white mix-blend-difference">
+            Python <span class="font-serif italic text-zinc-600">Rust</span> Node.js
+          </h2>
+          <h2 class="text-[8vw] leading-none font-black uppercase text-white mix-blend-difference mt-2">
+            <span class="font-serif italic text-zinc-600">Go</span> React Three.js
+          </h2>
+          <h2 class="text-[8vw] leading-none font-black uppercase text-white mix-blend-difference mt-2">
+            AWS <span class="font-serif italic text-zinc-600">Docker</span> K8S
+          </h2>
+        </div>
+      </section>
+
+      <section id="contact" class="py-40 px-6 md:px-20 bg-white text-black rounded-t-[3rem] md:rounded-t-[5rem]">
+        <div class="max-w-6xl mx-auto grid lg:grid-cols-2 gap-20">
+          <div>
+            <h2 class="text-6xl md:text-8xl font-black uppercase mb-6 leading-none">Let's<br><span class="font-serif italic text-strn">Build.</span></h2>
+            <p class="text-zinc-500 uppercase tracking-widest font-mono text-xs mb-12">Escalabilidade aguarda. Inicie o protocolo.</p>
+
+            <div class="space-y-6 font-mono text-sm uppercase">
+              <div class="flex gap-4 border-b border-black/10 pb-4">
+                <span class="text-strn font-bold">HQ</span>
+                <span>ALDEOTA, CEARÁ - BR</span>
+              </div>
+              <div class="flex gap-4 border-b border-black/10 pb-4">
+                <span class="text-strn font-bold">MAIL</span>
+                <span>systems@grupostrn.com</span>
+              </div>
+            </div>
+          </div>
+
+          <form class="space-y-8" onsubmit="event.preventDefault(); alert('Protocolo Iniciado. A STRN entrará em contato.');">
+            <div class="relative">
+              <input type="text" required="" class="w-full bg-transparent border-b-2 border-black/20 py-4 outline-none focus:border-strn transition peer text-lg font-bold" placeholder=" ">
+              <label class="absolute left-0 top-4 text-zinc-400 font-mono text-xs uppercase tracking-widest peer-focus:-top-4 peer-focus:text-[10px] peer-focus:text-strn peer-valid:-top-4 peer-valid:text-[10px] transition-all">Nome da Corporação</label>
+            </div>
+            <div class="relative">
+              <input type="email" required="" class="w-full bg-transparent border-b-2 border-black/20 py-4 outline-none focus:border-strn transition peer text-lg font-bold" placeholder=" ">
+              <label class="absolute left-0 top-4 text-zinc-400 font-mono text-xs uppercase tracking-widest peer-focus:-top-4 peer-focus:text-[10px] peer-focus:text-strn peer-valid:-top-4 peer-valid:text-[10px] transition-all">Email do Diretor/CTO</label>
+            </div>
+            <div class="relative">
+              <textarea required="" class="w-full bg-transparent border-b-2 border-black/20 py-4 outline-none focus:border-strn transition peer text-lg font-bold resize-none h-32" placeholder=" "></textarea>
+              <label class="absolute left-0 top-4 text-zinc-400 font-mono text-xs uppercase tracking-widest peer-focus:-top-4 peer-focus:text-[10px] peer-focus:text-strn peer-valid:-top-4 peer-valid:text-[10px] transition-all">Descreva o Desafio Técnico</label>
+            </div>
+            <button type="submit" class="bg-black text-white px-10 py-5 rounded-full font-bold uppercase tracking-widest hover:bg-strn transition duration-300 w-full md:w-auto">
+              Submeter Requerimento
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <footer class="bg-black pt-20 pb-10 px-6 md:px-20 text-white">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between gap-10 mb-20">
+          <div>
+            <h2 class="text-5xl font-black tracking-tighter">STRN<span class="text-strn">.</span></h2>
+            <p class="font-mono text-[10px] opacity-40 mt-4 max-w-xs">ENGENHARIA DE SOFTWARE DE ALTA PERFORMANCE PARA O FUTURO DIGITAL.</p>
+          </div>
+          <div class="flex gap-20 font-mono text-xs uppercase tracking-widest">
+            <ul class="space-y-4 text-zinc-500">
+              <li><a href="#" class="hover:text-white transition">LinkedIn</a></li>
+              <li><a href="#" class="hover:text-white transition">Github</a></li>
+              <li><a href="#" class="hover:text-white transition">Dribbble</a></li>
+            </ul>
+            <ul class="space-y-4 text-zinc-500">
+              <li><a href="#" class="hover:text-white transition">Privacy Policy</a></li>
+              <li><a href="#" class="hover:text-white transition">Terms of Service</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="max-w-7xl mx-auto border-t border-white/10 pt-10 flex flex-col md:flex-row justify-between font-mono text-[9px] opacity-30 gap-4 uppercase">
+          <span>© 2026 GRUPO STRN SYSTEMS ALL RIGHTS RESERVED</span>
+          <span>ARCHITECTED BY Saturn FW</span>
+        </div>
+      </footer>
+
+    </main>
+
+    <script>
+      /**
+       * CLASS: Preloader
+       * Handles the fake loading sequence and entry animations
+       */
+      class Preloader {
+        constructor() {
+          this.percEl = document.getElementById('loader-perc');
+          this.barEl = document.getElementById('loader-bar');
+          this.logEl = document.getElementById('loader-log');
+          this.wrapper = document.getElementById('preloader');
+          this.logs = ['Compiling Kernel...', 'Loading WebGL Shaders...', 'Decrypting Assets...', 'Establishing Connection...', 'System Ready.'];
+          this.progress = 0;
+          this.init();
+        }
+
+        init() {
+          const interval = setInterval(() => {
+            this.progress += Math.floor(Math.random() * 5) + 1;
+            if (this.progress >= 100) {
+              this.progress = 100;
+              clearInterval(interval);
+              this.complete();
+            }
+            this.updateUI();
+          }, 40);
+        }
+
+        updateUI() {
+          this.percEl.innerText = this.progress;
+          this.barEl.style.width = `${this.progress}%`;
+
+          if (this.progress > 20 && this.progress < 40) this.logEl.innerText = this.logs[1];
+          if (this.progress > 40 && this.progress < 70) this.logEl.innerText = this.logs[2];
+          if (this.progress > 70 && this.progress < 90) this.logEl.innerText = this.logs[3];
+          if (this.progress >= 99) this.logEl.innerText = this.logs[4];
+        }
+
+        complete() {
+          gsap.to(this.wrapper, {
+            yPercent: -100,
+            duration: 1.5,
+            ease: "expo.inOut",
+            delay: 0.5,
+            onComplete: () => {
+              this.wrapper.style.display = 'none';
+              window.dispatchEvent(new Event('appReady')); // Dispara o ecossistema principal
+            }
+          });
+        }
+      }
+
+      /**
+       * CLASS: CustomCursor
+       */
+      class CustomCursor {
+        constructor() {
+          if ('ontouchstart' in window || navigator.maxTouchPoints > 0) return;
+
+          this.dot = document.getElementById('cursor-dot');
+          this.ring = document.getElementById('cursor-ring');
+          this.pos = {
+            x: window.innerWidth / 2,
+            y: window.innerHeight / 2
+          };
+          this.mouse = {
+            x: this.pos.x,
+            y: this.pos.y
+          };
+          this.speed = 0.15;
+
+          this.init();
+        }
+
+        init() {
+          window.addEventListener('mousemove', (e) => {
+            this.mouse.x = e.clientX;
+            this.mouse.y = e.clientY;
+          });
+
+          document.querySelectorAll('[data-magnetic], a, button').forEach(el => {
+            el.addEventListener('mouseenter', () => document.body.classList.add('hover-magnetic'));
+            el.addEventListener('mouseleave', () => document.body.classList.remove('hover-magnetic'));
+          });
+
+          this.render();
+        }
+
+        render() {
+          gsap.set(this.dot, {
+            x: this.mouse.x,
+            y: this.mouse.y
+          });
+          this.pos.x += (this.mouse.x - this.pos.x) * this.speed;
+          this.pos.y += (this.mouse.y - this.pos.y) * this.speed;
+          gsap.set(this.ring, {
+            x: this.pos.x,
+            y: this.pos.y
+          });
+
+          requestAnimationFrame(() => this.render());
+        }
+      }
+
+
+
+      /**
+       * CLASS: WebGLScene
+       * Código corrigido e finalizado
+       */
+      class WebGLScene {
+        constructor() {
+          this.canvas = document.getElementById('webgl-canvas');
+          this.scene = new THREE.Scene();
+          this.scene.fog = new THREE.FogExp2(0x030303, 0.015);
+
+          this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+          this.renderer = new THREE.WebGLRenderer({
+            canvas: this.canvas,
+            antialias: true,
+            alpha: true
+          });
+
+          this.mouse = new THREE.Vector2();
+          this.targetRotation = new THREE.Vector2();
+
+          this.init();
+        }
+
+        init() {
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+          this.camera.position.z = 40;
+
+          const geometry = new THREE.TorusKnotGeometry(10, 2.5, 200, 32);
+          const material = new THREE.MeshBasicMaterial({
+            color: 0xff3e00,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.15
+          });
+          this.coreObj = new THREE.Mesh(geometry, material);
+          this.scene.add(this.coreObj);
+
+          const particleCount = window.innerWidth > 768 ? 2000 : 800;
+          const pGeom = new THREE.BufferGeometry();
+          const pArray = new Float32Array(particleCount * 3);
+
+          for (let i = 0; i < particleCount * 3; i++) {
+            pArray[i] = (Math.random() - 0.5) * 100;
+          }
+
+          pGeom.setAttribute('position', new THREE.BufferAttribute(pArray, 3));
+          const pMat = new THREE.PointsMaterial({
+            size: 0.05,
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.4
+          });
+          this.particles = new THREE.Points(pGeom, pMat);
+          this.scene.add(this.particles);
+
+          window.addEventListener('resize', this.onResize.bind(this));
+          window.addEventListener('mousemove', this.onMouseMove.bind(this));
+
+          this.animate();
+        }
+
+        onResize() {
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        onMouseMove(event) {
+          // Normaliza as coordenadas do mouse para o Three.js (-1 a +1)
+          this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+          this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+        }
+
+        animate() {
+          requestAnimationFrame(this.animate.bind(this));
+
+          // Rotação suave baseada na posição do mouse
+          this.targetRotation.x = this.mouse.y * 0.2;
+          this.targetRotation.y = this.mouse.x * 0.2;
+
+          this.coreObj.rotation.x += (this.targetRotation.x - this.coreObj.rotation.x) * 0.05;
+          this.coreObj.rotation.y += (this.targetRotation.y - this.coreObj.rotation.y) * 0.05;
+
+          // Rotação lenta e constante das partículas
+          this.particles.rotation.y += 0.0005;
+
+          this.renderer.render(this.scene, this.camera);
+        }
+      }
+
+
+
+      // ==========================================
+      // INICIALIZAÇÃO E INTEGRAÇÃO DO GSAP 3D
+      // ==========================================
+      window.addEventListener('appReady', () => {
+        // 1. Iniciar Lenis (Smooth Scroll é vital para ScrollTrigger)
+        const lenis = new Lenis({
+          duration: 1.2,
+          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+          direction: 'vertical',
+          smooth: true,
+        });
+
+        // Sincronizar Lenis com o Ticker do GSAP
+        lenis.on('scroll', ScrollTrigger.update);
+        gsap.ticker.add((time) => {
+          lenis.raf(time * 1000)
+        });
+        gsap.ticker.lagSmoothing(0);
+
+        // 2. Iniciar Ecossistema
+        new CustomCursor();
+        const webgl = new WebGLScene();
+
+        gsap.registerPlugin(ScrollTrigger);
+
+        // 3. GSAP + Three.js (Controlar a câmera e o objeto 3D pelo scroll)
+        gsap.to(webgl.coreObj.rotation, {
+          z: Math.PI * 2,
+          scrollTrigger: {
+            trigger: "body",
+            start: "top top",
+            end: "bottom bottom",
+            scrub: 1 // Animação atrelada ao scroll
+          }
+        });
+
+        gsap.to(webgl.camera.position, {
+          z: 20, // Zoom in no objeto enquanto desce a tela
+          scrollTrigger: {
+            trigger: "#services",
+            start: "top bottom",
+            end: "bottom top",
+            scrub: 1
+          }
+        });
+
+        // 4. GSAP CSS 3D Transforms (Efeito nos Cards)
+        gsap.utils.toArray('.strn-card').forEach(card => {
+          gsap.from(card, {
+            scrollTrigger: {
+              trigger: card,
+              start: "top 85%"
+            },
+            y: 100,
+            rotationX: 15, // Inclinação 3D no eixo X
+            transformPerspective: 1000, // Profundidade do efeito 3D
+            opacity: 0,
+            duration: 1.2,
+            ease: "power3.out"
+          });
+        });
+
+        // Animações simples de revelação para textos
+        gsap.utils.toArray('.reveal-up').forEach(elem => {
+          gsap.from(elem, {
+            scrollTrigger: {
+              trigger: elem,
+              start: "top 90%"
+            },
+            y: 40,
+            opacity: 0,
+            duration: 1,
+            ease: "power4.out"
+          });
+        });
+
+        // 5. Lógica do Mobile Menu
+        const menuBtn = document.getElementById('menu-btn');
+        const line1 = document.getElementById('line1');
+        const line2 = document.getElementById('line2');
+        const mobileLinks = document.querySelectorAll('.mobile-link');
+        let menuOpen = false;
+
+        function toggleMenu() {
+          menuOpen = !menuOpen;
+          document.body.classList.toggle('menu-active');
+
+          if (menuOpen) {
+            gsap.to(line1, {
+              rotation: 45,
+              y: 5,
+              duration: 0.3
+            });
+            gsap.to(line2, {
+              rotation: -45,
+              y: -5,
+              duration: 0.3
+            });
+            lenis.stop(); // Previne o scroll enquanto o menu está aberto
+          } else {
+            gsap.to(line1, {
+              rotation: 0,
+              y: 0,
+              duration: 0.3
+            });
+            gsap.to(line2, {
+              rotation: 0,
+              y: 0,
+              duration: 0.3
+            });
+            lenis.start();
+          }
+        }
+
+        menuBtn.addEventListener('click', toggleMenu);
+        mobileLinks.forEach(link => link.addEventListener('click', toggleMenu));
+      });
+
+      // Dar o boot inicial do sistema (inicia o preloader)
+      window.addEventListener('DOMContentLoaded', () => {
+        new Preloader();
+      });
+    </script>
+
+  </body>
+
+</html>
